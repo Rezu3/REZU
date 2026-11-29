@@ -1,93 +1,96 @@
 import os
-import json
-from flask import Flask, jsonify, render_template
+import uuid
+from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
+app.secret_key = "change-this-secret-key-please"
 
-# সকল JSON ফাইল একত্রে লোড করার ফাংশন
-def load_all_quiz_data():
-    combined_batches = {}
-    data_dir = os.path.join(app.root_path, 'data')
+UPLOAD_FOLDER = os.path.join("static", "uploads")
+ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB
 
-    if os.path.exists(data_dir):
-        for filename in os.listdir(data_dir):
-            if filename.endswith('.json'):
-                file_path = os.path.join(data_dir, filename)
-                try:
-                    with open(file_path, 'r', encoding='utf-8') as f:
-                        file_data = json.load(f)
-                        # প্রতিটি ফাইলে থাকা ব্যাচগুলোকে প্রধান তালিকায় যুক্ত করা
-                        if "batches" in file_data:
-                            combined_batches.update(file_data["batches"])
-                except Exception as e:
-                    print(f"Error loading {filename}: {e}")
 
-    return {"batches": combined_batches}
+def allowed_file(filename):
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
-# ১. মূল HTML পেজ
-@app.route('/')
-def home():
-    return render_template('index.html')
 
-# ২. সকল ব্যাচের তালিকা পাওয়ার API
-@app.route('/api/batches', methods=['GET'])
-def get_batches():
-    data = load_all_quiz_data()
-    batches = []
-    for batch_id, batch_info in data.get('batches', {}).items():
-        batches.append({
-            'id': batch_id,
-            'name': batch_info.get('name')
-        })
-    return jsonify(batches)
+@app.route("/", methods=["GET", "POST"])
+def index():
+    if request.method == "POST":
+        data = {}
 
-# ৩. নির্দিষ্ট ব্যাচের সাবজেক্টগুলোর তালিকা পাওয়ার API
-@app.route('/api/batches/<batch_id>/subjects', methods=['GET'])
-def get_subjects(batch_id):
-    data = load_all_quiz_data()
-    batch = data.get('batches', {}).get(batch_id)
-    if not batch:
-        return jsonify({'error': 'Batch not found'}), 404
-    
-    subjects = []
-    for subject_id, subject_info in batch.get('subjects', {}).items():
-        subjects.append({
-            'id': subject_id,
-            'name': subject_info.get('name')
-        })
-    return jsonify(subjects)
+        # ---- Simple text fields ----
+        simple_fields = [
+            "name", "mobile", "email", "address", "pin",
+            "father", "mother", "husband", "dob", "gender",
+            "nationality", "marital", "category", "religion",
+            "blood", "aadhaar", "pan", "voter", "languages",
+            "objective"
+        ]
+        for f in simple_fields:
+            data[f] = request.form.get(f, "").strip()
 
-# ৪. নির্দিষ্ট সাবজেক্টের চ্যাপ্টারগুলোর তালিকা পাওয়ার API
-@app.route('/api/batches/<batch_id>/subjects/<subject_id>/chapters', methods=['GET'])
-def get_chapters(batch_id, subject_id):
-    data = load_all_quiz_data()
-    subject = data.get('batches', {}).get(batch_id, {}).get('subjects', {}).get(subject_id)
-    if not subject:
-        return jsonify({'error': 'Subject not found'}), 404
-    
-    chapters = []
-    for chapter_id, chapter_info in subject.get('chapters', {}).items():
-        chapters.append({
-            'id': chapter_id,
-            'name': chapter_info.get('name')
-        })
-    return jsonify(chapters)
+        # ---- Education rows ----
+        exams = request.form.getlist("exam[]")
+        years = request.form.getlist("year[]")
+        boards = request.form.getlist("board[]")
+        percents = request.form.getlist("percent[]")
+        education = []
+        for e, y, b, p in zip(exams, years, boards, percents):
+            if e.strip() or y.strip() or b.strip() or p.strip():
+                education.append({
+                    "exam": e.strip(),
+                    "year": y.strip(),
+                    "board": b.strip(),
+                    "percent": p.strip(),
+                })
+        data["education"] = education
 
-# ৫. নির্দিষ্ট চ্যাপ্টারের প্রশ্নগুলোর তালিকা পাওয়ার API (ছবি ও ম্যাথ সমীকরণ সহ)
-@app.route('/api/batches/<batch_id>/subjects/<subject_id>/chapters/<chapter_id>/questions', methods=['GET'])
-def get_questions(batch_id, subject_id, chapter_id):
-    data = load_all_quiz_data()
-    chapter = (data.get('batches', {})
-               .get(batch_id, {})
-               .get('subjects', {})
-               .get(subject_id, {})
-               .get('chapters', {})
-               .get(chapter_id))
-    
-    if not chapter:
-        return jsonify({'error': 'Chapter not found'}), 404
-    
-    return jsonify(chapter.get('questions', []))
+        # ---- Experience rows ----
+        exp_org = request.form.getlist("exp_org[]")
+        exp_role = request.form.getlist("exp_role[]")
+        exp_year = request.form.getlist("exp_year[]")
+        experience = []
+        for o, r, y in zip(exp_org, exp_role, exp_year):
+            if o.strip() or r.strip() or y.strip():
+                experience.append({
+                    "org": o.strip(),
+                    "role": r.strip(),
+                    "year": y.strip(),
+                })
+        data["experience"] = experience
 
-if __name__ == '__main__':
+        # ---- Strengths ----
+        strengths = [s.strip() for s in request.form.getlist("strength[]") if s.strip()]
+        data["strengths"] = strengths
+
+        # ---- Photo upload ----
+        photo_path = ""
+        file = request.files.get("photo")
+        if file and file.filename and allowed_file(file.filename):
+            ext = file.filename.rsplit(".", 1)[1].lower()
+            unique = f"{uuid.uuid4().hex}.{ext}"
+            file.save(os.path.join(app.config["UPLOAD_FOLDER"], unique))
+            photo_path = f"uploads/{unique}"
+        data["photo"] = photo_path
+
+        # Save in session so CV page can render
+        session["cv_data"] = data
+        return redirect(url_for("cv"))
+
+    return render_template("index.html")
+
+
+@app.route("/cv")
+def cv():
+    data = session.get("cv_data")
+    if not data:
+        return redirect(url_for("index"))
+    return render_template("cv.html", d=data)
+
+
+if __name__ == "__main__":
     app.run(debug=True)
