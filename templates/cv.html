@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{{ d.name or 'CV' }} — Curriculum Vitae</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='cv.css') }}" />
+</head>
+<body>
+<div class="cv-page">
+
+  <!-- TITLE -->
+  <div class="cv-title">CURRICULUM VITAE</div>
+
+  <!-- HEADER -->
+  <div class="header-row">
+    <div class="header-left">
+      <h1 class="cv-name">{{ d.name or 'YOUR NAME' }}</h1>
+
+      <div class="contact-head">CONTACT INFORMATION</div>
+      <table class="contact-table">
+        {% if d.mobile %}<tr><td class="lbl">Mobile</td><td class="colon">:</td><td>{{ d.mobile }}</td></tr>{% endif %}
+        {% if d.email %}<tr><td class="lbl">Email</td><td class="colon">:</td><td>{{ d.email }}</td></tr>{% endif %}
+        {% if d.address %}<tr><td class="lbl">Address</td><td class="colon">:</td><td>{{ d.address }}{% if d.pin %}, PIN - {{ d.pin }}{% endif %}</td></tr>{% endif %}
+      </table>
+    </div>
+
+    {% if d.photo %}
+    <div class="header-right">
+      <img src="{{ url_for('static', filename=d.photo) }}" alt="Photo" class="cv-photo" />
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- PERSONAL DETAILS (2-column grid, no line breaks) -->
+  {% set pd = [] %}
+  {% if d.father %}{% set _ = pd.append(("Father's Name", d.father)) %}{% endif %}
+  {% if d.mother %}{% set _ = pd.append(("Mother's Name", d.mother)) %}{% endif %}
+  {% if d.husband %}{% set _ = pd.append(("Husband's Name", d.husband)) %}{% endif %}
+  {% if d.dob %}{% set _ = pd.append(("Date of Birth", d.dob)) %}{% endif %}
+  {% if d.gender %}{% set _ = pd.append(("Gender", d.gender)) %}{% endif %}
+  {% set _ = pd.append(("Nationality", d.nationality or "Indian")) %}
+  {% if d.marital %}{% set _ = pd.append(("Marital Status", d.marital)) %}{% endif %}
+  {% if d.category %}{% set _ = pd.append(("Category", d.category)) %}{% endif %}
+  {% if d.religion %}{% set _ = pd.append(("Religion", d.religion)) %}{% endif %}
+  {% if d.blood %}{% set _ = pd.append(("Blood Group", d.blood)) %}{% endif %}
+  {% if d.aadhaar %}{% set _ = pd.append(("Aadhaar No.", d.aadhaar)) %}{% endif %}
+  {% if d.pan %}{% set _ = pd.append(("PAN No.", d.pan)) %}{% endif %}
+  {% if d.voter %}{% set _ = pd.append(("Voter ID No.", d.voter)) %}{% endif %}
+  {% if d.languages %}{% set _ = pd.append(("Languages Known", d.languages)) %}{% endif %}
+
+  {% if pd %}
+  <section class="cv-section">
+    <h2 class="section-title">PERSONAL DETAILS</h2>
+    <div class="details-grid">
+      {% for label, value in pd %}
+      <div class="detail-item">
+        <span class="d-label">{{ label }}</span>
+        <span class="d-colon">:</span>
+        <span class="d-value">{{ value }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- CAREER OBJECTIVE (with default) -->
+  <section class="cv-section">
+    <h2 class="section-title">CAREER OBJECTIVE</h2>
+    <p class="obj-text">
+      {{ d.objective if d.objective else "To become a good professional without losing humanity in professional life. To achieve the highest level of success, I will continuously improve my capabilities by setting goals and working hard." }}
+    </p>
+  </section>
+
+  <!-- EDUCATION -->
+  {% if d.education %}
+  <section class="cv-section">
+    <h2 class="section-title">EDUCATIONAL QUALIFICATION</h2>
+    <table class="edu-table">
+      <thead>
+        <tr>
+          <th>Sl. No.</th>
+          <th>Examination / Qualification</th>
+          <th>Year</th>
+          <th>Board / University</th>
+          <th>Percentage</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in d.education %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ row.exam }}</td>
+          <td>{{ row.year }}</td>
+          <td>{{ row.board }}</td>
+          <td>{{ row.percent }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  <!-- EXPERIENCE -->
+  {% if d.experience %}
+  <section class="cv-section">
+    <h2 class="section-title">WORK EXPERIENCE</h2>
+    <ul class="exp-list">
+      {% for row in d.experience %}
+      <li>
+        <strong>{{ row.role or 'Role' }}</strong>
+        {% if row.org %} — {{ row.org }}{% endif %}
+        {% if row.year %} <em>({{ row.year }})</em>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <!-- STRENGTHS -->
+  {% if d.strengths %}
+  <section class="cv-section">
+    <h2 class="section-title">STRENGTHS</h2>
+    <ul class="strength-list">
+      {% for s in d.strengths %}<li>{{ s }}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <!-- DECLARATION -->
+  <section class="cv-section">
+    <h2 class="section-title">DECLARATION</h2>
+    <p class="obj-text">I hereby declare that the information stated above is true and correct to the best of my knowledge and belief.</p>
+    <div class="sign-row">
+      <div><strong>Date :</strong> ______________</div>
+      <div><strong>Signature</strong></div>
+    </div>
+  </section>
+
+  <!-- ACTIONS -->
+  <div class="cv-actions no-print">
+    <a href="{{ url_for('index') }}" class="btn-back">✏️ তথ্য সম্পাদনা করুন</a>
+    <button onclick="window.print()" class="btn-print">🖨️ PDF / Print করুন</button>
+  </div>
+
+</div>
+</body>
+</html>
